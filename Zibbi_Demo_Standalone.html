@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Zibbi — Flatbird Labs</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--bg:#08090B;--surf:#111318;--surf2:#181C22;--border:#22272F;--text:#E4E8EE;--muted:#6B7685;--dim:#3D4450;--blue:#3B82F6;--green:#10B981;--amber:#F59E0B;--red:#EF4444;--purple:#8B5CF6;--font:'DM Sans',system-ui,sans-serif;--mono:'JetBrains Mono',monospace}
+body{background:var(--bg);color:var(--text);font-family:var(--font);-webkit-font-smoothing:antialiased;min-height:100vh}
+::-webkit-scrollbar{width:5px}::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+input,textarea,select{background:var(--surf2);border:1px solid var(--border);color:var(--text);font-family:var(--font);font-size:13px;padding:9px 13px;border-radius:7px;outline:none;transition:border .15s;width:100%;box-sizing:border-box}
+input:focus,textarea:focus,select:focus{border-color:var(--blue)}
+textarea{resize:vertical;min-height:60px}
+select{cursor:pointer;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' fill='%236B7685'%3E%3Cpath d='M5 7L0 2h10z'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 11px center;padding-right:30px}
+button{font-family:var(--font);cursor:pointer}
+@keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.fade{animation:fadeUp .3s ease}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div id="header" style="padding:12px 28px;border-bottom:1px solid var(--border);background:var(--surf);position:sticky;top:0;z-index:100;display:flex;align-items:center;justify-content:space-between">
+  <div style="display:flex;align-items:center;gap:11px">
+    <div style="width:30px;height:30px;border-radius:7px;background:linear-gradient(135deg,#3B82F6,#8B5CF6);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;color:#fff">Z</div>
+    <div>
+      <div style="font-size:13px;font-weight:700;letter-spacing:-.02em">Zibbi</div>
+      <div style="font-size:9px;color:var(--muted);letter-spacing:.05em;text-transform:uppercase">Brief → Media → Creative → Launch</div>
+    </div>
+  </div>
+  <div style="display:flex;align-items:center;gap:8px">
+    <span style="background:rgba(16,185,129,.15);color:var(--green);border:1px solid rgba(16,185,129,.25);padding:3px 8px;border-radius:99px;font-size:10px;font-weight:600">● Live</span>
+    <span style="font-size:11px;color:var(--dim)">Flatbird Labs</span>
+  </div>
+</div>
+
+<!-- STEP NAV -->
+<div id="stepnav" style="display:flex;padding:0 28px;border-bottom:1px solid var(--border);background:var(--surf);overflow-x:auto"></div>
+
+<!-- CONTENT -->
+<div id="content" style="max-width:1140px;margin:0 auto;padding:26px 28px;padding-bottom:80px"></div>
+
+<!-- BOTTOM BAR -->
+<div style="position:fixed;bottom:0;left:0;right:0;padding:10px 28px;background:var(--surf);border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;z-index:100">
+  <div id="stepinfo" style="font-size:11px;color:var(--dim)"></div>
+  <div style="display:flex;gap:8px">
+    <button id="btnBack" onclick="nav(-1)" style="display:none;padding:8px 16px;border-radius:7px;border:1px solid var(--border);background:transparent;color:var(--text);font-size:13px;font-weight:600">← Back</button>
+    <button id="btnNext" onclick="nav(1)" style="padding:8px 18px;border-radius:7px;border:none;background:var(--blue);color:#fff;font-size:13px;font-weight:600">Next →</button>
+  </div>
+</div>
+
+<script>
+// ── STATE ─────────────────────────────────────────────────────────────────────
+const STEPS=[{l:"Briefing",i:"💬"},{l:"AI Brief",i:"🧠"},{l:"Media Plan",i:"📊"},{l:"Creative",i:"🎨"},{l:"Review",i:"✅"},{l:"Dashboard",i:"📈"}];
+const CH=[{id:"email",n:"Email / Nurture",ic:"✉",c:"#3B82F6"},{id:"linkedin",n:"LinkedIn Ads",ic:"in",c:"#0A66C2"},{id:"search",n:"Paid Search",ic:"▲",c:"#EA4335"},{id:"content",n:"Content / SEO",ic:"◈",c:"#8B5CF6"},{id:"display",n:"Display",ic:"◻",c:"#059669"}];
+
+let step=0,brief=null,media=null,concepts=[],activeC=0;
+let briefLoading=false,mediaLoading=false,creativeLoading=false;
+
+let D={
+  company:"WWOF.com",objective:"Lead Generation",kpi:"CPL",kpiTarget:"<$150 CPL",
+  budget:"$150,000",duration:"8 Weeks",industry:"B2B / SaaS",
+  audience:"CMOs and demand gen leaders at mid-market CPG brands, $100M–$500M revenue, actively seeking retail distribution channels",
+  competitors:"RangeMe, Faire",
+  context:"~1M contacts in Salesforce Marketing Cloud with no attribution model. Cindy (Sr. Director, Demand Gen) is the champion."
+};
+
+// ── TEMPLATE ENGINE ───────────────────────────────────────────────────────────
+function parseBudget(s){return parseFloat((s||"150000").replace(/[^0-9.]/g,""))||150000;}
+
+function buildBrief(){
+  const co=D.company||"your company",obj=D.objective||"Lead Generation",ind=D.industry||"B2B",comp=D.competitors||"competitors",aud=D.audience||"buyers";
+  const map={
+    "Lead Generation":{
+      summary:`${co} is competing for attention in a crowded ${ind} market where buyers are overwhelmed with vendor noise. The opportunity is to cut through with a precision demand gen system that identifies in-market buyers before ${comp} does — and converts them at a measurably lower CAC.`,
+      strategy:`Lead gen in ${ind} requires a full-funnel approach: LinkedIn to reach decision-makers by title and company size, paid search to capture active demand, and email nurture to convert the 95% who aren't ready to buy today. Every dollar should be traceable to pipeline.`,
+      narrative:`The campaign story is credibility before ask. ${co} earns trust through insight-led content, then converts with a clear, low-friction offer — a diagnostic, a demo, or a benchmarking report that creates value before the sales conversation starts.`,
+      audiences:`Primary: Director/VP level ${ind} buyers at $100M–$1B companies actively evaluating solutions. Secondary: Finance and IT stakeholders who influence but don't sign. Retargeting: anyone who has engaged with content in the last 90 days.`,
+      testing:`Test message angle first — pain-led vs. outcome-led. Then test offer format: gated content vs. free diagnostic vs. demo request. Lock the winner before scaling budget.`,
+      risk:`Biggest risk is optimizing for MQL volume over pipeline quality. Build pipeline-to-spend reporting from day one. Secondary: LinkedIn CPCs in ${ind} run $15–$25 — start tight before expanding.`,
+      timeline:`Weeks 1–3 (Learn): Launch with controlled budgets, establish baseline CPL. Weeks 4–7 (Optimize): Double winning messages, pause underperformers. Weeks 8+ (Scale): Increase budget against proven segments, add retargeting.`,
+    },
+    "Brand Awareness":{
+      summary:`${co} has a visibility problem in ${ind} — buyers choose vendors they recognize, and ${co} isn't in the consideration set yet. The goal is to shift from unknown to credible before ${aud} enter an active buying cycle.`,
+      strategy:`Awareness in ${ind} is built through consistent presence where buyers learn: LinkedIn thought leadership, targeted display at scale, and content ranking for questions buyers already ask. Frequency and message consistency matter more than any single activation.`,
+      narrative:`The brand story is operator credibility — ${co} has been in the seat, made the expensive mistakes, and built systems that work. Every touchpoint reinforces peer-to-peer conversation over vendor pitch.`,
+      audiences:`Primary: Senior marketing and revenue leaders at ${ind} companies who will need a solution in the next 12 months. Secondary: Analysts and advisors who shape category thinking. Lookalike: audiences mirroring existing closed deals.`,
+      testing:`Test creative format first — thought leadership vs. data-led insight vs. customer proof. Then test message framing. Brand lift surveys at 90 days to measure aided awareness shift.`,
+      risk:`Awareness campaigns are hard to attribute — risk is cutting before they compound. Establish 90-day minimum. Secondary: ${comp} may outspend on impressions — compete on relevance, not volume.`,
+      timeline:`Weeks 1–4 (Launch): Establish consistent presence, seed thought leadership. Weeks 5–10 (Build): Increase frequency, amplify best content. Weeks 11+ (Measure): Brand lift study, optimize toward message recall.`,
+    },
+    "Customer Acquisition":{
+      summary:`${co} needs a repeatable acquisition system in ${ind} — not a campaign, a machine. The goal is to find, qualify, and convert ${aud} at a CAC that justifies LTV, then scale what works.`,
+      strategy:`Acquisition in ${ind} requires three layers: paid search to capture active demand, LinkedIn to create demand among the right ICPs, and email to convert prospects who need longer nurture cycles. Attribution across all three is non-negotiable.`,
+      narrative:`The acquisition story is proof before pitch. ${co} leads with a specific quantified outcome — "we found $2.4M in misattributed spend in the first 30 days." That specificity earns the meeting and sets the frame for the diagnostic.`,
+      audiences:`Primary: CMOs and VPs of Marketing at ${ind} companies with $15M–$30M annual marketing spend. Secondary: PE-backed portfolio companies where one win opens the full portfolio.`,
+      testing:`Test entry offer first — free diagnostic vs. paid diagnostic vs. attribution demo. Then test the hook: "which dollars are wasted" vs. "build the attribution layer your CFO trusts."`,
+      risk:`CAC will be high in the first 60 days while the system learns. Sales cycles in ${ind} average 60–90 days; build leading indicators alongside lagging ones.`,
+      timeline:`Weeks 1–4 (Establish): Launch all channels at minimum viable spend. Weeks 5–8 (Optimize): Cut underperformers, double winners. Weeks 9+ (Scale): Increase budget 20–30% per month against proven segments.`,
+    },
+    "Retention / Loyalty":{
+      summary:`${co}'s most valuable asset is its existing customer base — yet most retention programs in ${ind} are reactive, not proactive. The opportunity is to build a system that predicts churn and identifies expansion signals before they become missed revenue.`,
+      strategy:`Retention in ${ind} requires personalized communication at scale: email sequences triggered by behavioral signals, LinkedIn to stay visible with key accounts, and content that reinforces ROI of the existing relationship. Measurement is net revenue retention, not open rates.`,
+      narrative:`The retention story is deepening value — ${co} doesn't just keep customers, it grows them. Every campaign reinforces that the relationship delivers more value over time and that switching costs compound in the customer's favor.`,
+      audiences:`Primary: Current customers approaching renewal windows. Secondary: Power users and internal champions who can expand the relationship. At-risk: accounts with declining engagement signals in the last 60 days.`,
+      testing:`Test value-reinforcement vs. new capability announcements vs. peer benchmarking reports. Then test timing: 90-day pre-renewal vs. 60-day vs. 30-day. Track renewal rate and expansion revenue as primary metrics.`,
+      risk:`Over-communicating creates fatigue — frequency caps are non-negotiable. Secondary: retention campaigns can mask churn if reporting only tracks renewals, not expansions.`,
+      timeline:`Weeks 1–3 (Audit): Map customer health scores, identify at-risk and expansion segments. Weeks 4–7 (Activate): Launch tiered campaigns by health score. Weeks 8+ (Optimize): Refine triggers based on renewal and expansion data.`,
+    },
+    "Product Launch":{
+      summary:`${co} is launching into ${ind} — and the window to establish category position is narrow. The goal is to create awareness, generate demand, and convert early adopters before ${comp} responds and the market forms its opinion.`,
+      strategy:`Product launch in ${ind} requires sequenced channels: awareness via LinkedIn and display to seed the category narrative, then demand capture via search and email as awareness builds. Don't launch all channels simultaneously — build momentum.`,
+      narrative:`The launch story is category creation, not feature announcement. ${co} isn't launching a product — it's solving a problem that ${ind} has been working around for years. Frame the launch around the problem being eliminated.`,
+      audiences:`Primary: Early adopters — the ${ind} buyers most frustrated by the problem the product solves. Secondary: Analysts and influencers who can amplify the category narrative. Tertiary: Existing customers who can be upgraded and become references.`,
+      testing:`Test problem framing vs. solution framing in the first two weeks. Then test offer: free trial vs. freemium vs. paid pilot. Lock the conversion mechanism before scaling awareness spend.`,
+      risk:`Launching too broadly before the message is proven wastes awareness budget. Run a 2-week controlled test before scaling. Build feedback loops into the campaign from day one.`,
+      timeline:`Weeks 1–2 (Seed): Controlled test, validate message and offer. Weeks 3–6 (Launch): Scale winning message, activate all channels. Weeks 7+ (Build): Add retargeting, expand audiences, begin case study development.`,
+    },
+    "Seasonal Promotion":{
+      summary:`${co} has a seasonal window in ${ind} that competitors are already planning for. The goal is to capture demand at peak buying intent and convert at higher rates than off-season.`,
+      strategy:`Seasonal campaigns require front-loaded awareness spend — start 3–4 weeks before the peak window to prime the audience before intent spikes. Then shift budget toward conversion channels when the window opens.`,
+      narrative:`The seasonal story is urgency without gimmick. ${co} isn't running a sale — it's offering the right solution at the moment buyers are most ready to act. The message should feel like a well-timed conversation, not a promotional blast.`,
+      audiences:`Primary: In-market buyers showing active research signals in the 30 days before the seasonal window. Secondary: Warm pipeline that has engaged previously but not converted. Retargeting: any engagement in the last 90 days.`,
+      testing:`Test urgency framing — deadline-driven vs. value-driven vs. FOMO-driven. Then test offer: discount vs. added service vs. priority access. Track conversion rate as primary metric, not click-through.`,
+      risk:`Seasonal campaigns can train buyers to wait for promotions — lead with value-add offers over discounting. Budget pacing errors can waste 30–40% of spend outside the peak window.`,
+      timeline:`Weeks 1–3 (Pre-season): Awareness spend to prime the audience, build retargeting pool. Weeks 4–6 (Peak): Shift to conversion-heavy channels. Weeks 7+ (Post-season): Nurture non-converters, begin next cycle planning.`,
+    },
+  };
+  return map[D.objective]||map["Lead Generation"];
+}
+
+function buildMedia(){
+  const splits={"Lead Generation":{email:25,linkedin:35,search:25,content:10,display:5},"Brand Awareness":{email:10,linkedin:30,search:15,content:25,display:20},"Customer Acquisition":{email:20,linkedin:35,search:30,content:10,display:5},"Retention / Loyalty":{email:45,linkedin:15,search:15,content:20,display:5},"Product Launch":{email:20,linkedin:30,search:25,content:15,display:10},"Seasonal Promotion":{email:30,linkedin:20,search:30,content:10,display:10}};
+  const kpiOut={"ROAS":"4.2:1","CAC":"$380","CPL":"$128","Conversion Rate":"3.8%","Brand Lift":"+22pts","Revenue":"$1.1M"};
+  const budget=parseBudget(D.budget);
+  const reachMap={"Lead Generation":budget>=150000?"180K–240K":"80K–120K","Brand Awareness":budget>=150000?"500K–800K":"200K–350K","Customer Acquisition":budget>=150000?"200K–280K":"90K–140K","Retention / Loyalty":"Existing base","Product Launch":budget>=150000?"250K–400K":"100K–180K","Seasonal Promotion":budget>=150000?"300K–450K":"120K–200K"};
+  const cpaMap={"Lead Generation":budget>=150000?"$118–$155":"$165–$230","Customer Acquisition":budget>=150000?"$310–$450":"$480–$650","Brand Awareness":"N/A (awareness)","Retention / Loyalty":"$45–$80","Product Launch":"$180–$280","Seasonal Promotion":"$95–$140"};
+  const weeks=parseInt(D.duration)||8,p1=Math.round(weeks*.35),p2=Math.round(weeks*.4),p3=weeks-p1-p2;
+  return{
+    kpi:kpiOut[D.kpi]||"4.2:1",
+    reach:reachMap[D.objective]||"120K–180K",
+    cpa:cpaMap[D.objective]||"$180–$260",
+    splits:splits[D.objective]||splits["Lead Generation"],
+    phases:[
+      {phase:"Learn",weeks:`Weeks 1–${p1}`,pct:30,focus:"Establish baseline across all channels. Test 2 message angles and 2 audience segments. Optimize for early conversion signals."},
+      {phase:"Optimize",weeks:`Weeks ${p1+1}–${p1+p2}`,pct:40,focus:"Double budget into winning channels. Pause underperformers. Add retargeting for engaged audiences. Tighten targeting based on early data."},
+      {phase:"Scale",weeks:`Weeks ${p1+p2+1}–${weeks}`,pct:30,focus:"Scale proven segments 20–30% per week. Introduce lookalike audiences. Begin attribution reporting. Define Phase 2 scope."},
+    ],
+  };
+}
+
+function buildCreative(){
+  const co=D.company||"Your Company",ind=D.industry||"B2B";
+  const map={
+    "Lead Generation":[
+      {name:"The Leak",angle:"Pain-led",tagline:`Your ${ind} budget has a hole in it`,cta:"Find the leak →",vars:[{hl:`Where is your ${ind} budget actually going?`,body:"Most marketers can't answer that. We can — in 30 days.",cta:"Get the diagnostic →"},{hl:"Your ROAS numbers don't add up",body:"MTA is broken. MMM is a black box. There's a third option — and you own it.",cta:"See how it works →"},{hl:`${ind} attribution is broken. Here's the fix.`,body:"We built the system inside Dollar General and Walmart. Now we build it for you.",cta:"Book 30 minutes →"}]},
+      {name:"The Proof",angle:"Credibility-led",tagline:"$400M in revenue. Built by operators.",cta:"See the proof →",vars:[{hl:"We've sat across from McKinsey. Paid for the decks.",body:"Then built the systems ourselves. Now we build them for you — in 90 days.",cta:"Start with a diagnostic →"},{hl:"Fortune 100 marketing systems. Mid-market price.",body:"Dollar General. Lidl. Walmart. The same intelligence layer — built for your scale.",cta:"See what we built →"},{hl:"It's not a cooking class. You get a meal.",body:"Fixed scope. Fixed fee. A working system you own when we're done.",cta:"Get the blueprint →"}]},
+      {name:"The Question",angle:"Curiosity-led",tagline:"Which of your campaigns actually drove revenue?",cta:"Find out in 30 days →",vars:[{hl:"Can you defend your marketing spend to your CFO?",body:"If the answer is 'not really' — that's the diagnostic entry point.",cta:"Book the conversation →"},{hl:"What would you do with 20% of your budget back?",body:"That's what the average client finds in misattributed spend in 30 days.",cta:"Run the numbers →"},{hl:"Your agency says it's working. Is it?",body:"We build the attribution layer that answers that — with your data, not theirs.",cta:"Get the independent view →"}]},
+    ],
+    "Brand Awareness":[
+      {name:"Operators",angle:"Origin story",tagline:"Built by operators. Not consultants.",cta:"Meet the team →",vars:[{hl:"We've made the expensive mistakes so you don't have to.",body:"15 years. $400M in live systems. Dollar General, Lidl, Walmart.",cta:"See our work →"},{hl:"We sat across from McKinsey. Then we became the answer.",body:"Fortune 100 marketing infrastructure — built for mid-market scale.",cta:"Learn more →"},{hl:`${ind} deserves Fortune 100 marketing systems.`,body:"Without the Fortune 100 price tag or the McKinsey overhead.",cta:"See how →"}]},
+      {name:"The Gap",angle:"Market insight",tagline:"Mid-market has a marketing infrastructure problem",cta:"Read the diagnosis →",vars:[{hl:"Large enterprises have systems. SMBs have tools. Mid-market has neither.",body:"That's the gap Flatbird Labs was built to close.",cta:"See the solution →"},{hl:"MTA is dead. MMM is distrusted. Now what?",body:"The third option is a first-party attribution layer you own.",cta:"Learn more →"},{hl:"Your agency is optimizing for their metrics. Not yours.",body:"We build the system that tells you which dollars actually drove revenue.",cta:"Get the independent view →"}]},
+      {name:"The Standard",angle:"Aspiration",tagline:"Fortune 100 intelligence. Your scale.",cta:"Raise the standard →",vars:[{hl:"Dollar General runs 18,000 stores on this system.",body:"We built it. Now we build the version that fits your business.",cta:"See what's possible →"},{hl:"The Walmarts of the world know which levers move the number.",body:"We know them too — because we pulled them.",cta:"Talk to us →"},{hl:`What if your ${ind} marketing worked like a Fortune 100?`,body:"Same intelligence. Fraction of the cost. 90 days to a working system.",cta:"Find out how →"}]},
+    ],
+  };
+  return map[D.objective]||map["Lead Generation"];
+}
+
+// ── HELPERS ───────────────────────────────────────────────────────────────────
+const card=(h,s="")=>`<div style="background:var(--surf);border:1px solid var(--border);border-radius:11px;padding:20px;${s}">${h}</div>`;
+const chip=(h,c="var(--blue)")=>`<span style="display:inline-flex;align-items:center;padding:2px 8px;border-radius:99px;font-size:10px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;background:${c}18;color:${c};border:1px solid ${c}28">${h}</span>`;
+const lbl=(h)=>`<div style="font-size:10px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:5px">${h}</div>`;
+const fld=(k,label,type,opts)=>{
+  const v=(D[k]||"").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+  let inp;
+  if(type==="sel")inp=`<select onchange="D['${k}']=this.value;rNav()"><option value="">Select…</option>${(opts||[]).map(o=>`<option${D[k]===o?" selected":""}>${o}</option>`).join("")}</select>`;
+  else if(type==="ta")inp=`<textarea rows="2" oninput="D['${k}']=this.value" placeholder="${opts||""}">${D[k]||""}</textarea>`;
+  else inp=`<input type="text" value="${v}" oninput="D['${k}']=this.value;rNav()" placeholder="${opts||""}">`;
+  return`<div style="margin-bottom:13px">${lbl(label)}${inp}</div>`;
+};
+const loadingEl=(msg)=>`<div style="text-align:center;padding:70px 0">${card(`<div style="font-size:13px;color:var(--muted);animation:pulse 1.5s infinite;margin-bottom:8px">${msg}</div><div style="font-size:11px;color:var(--dim)">Generating recommendations…</div>`,"max-width:400px;margin:0 auto;text-align:center")}</div>`;
+
+// ── NAV ───────────────────────────────────────────────────────────────────────
+function rNav(){
+  document.getElementById("stepnav").innerHTML=STEPS.map((s,i)=>`<button onclick="${i<=step?`goS(${i})`:""}" style="display:flex;align-items:center;gap:6px;padding:12px 15px;font-size:11px;font-weight:600;background:transparent;border:none;color:${i===step?"var(--blue)":i<step?"var(--muted)":"var(--dim)"};border-bottom:2px solid ${i===step?"var(--blue)":"transparent"};white-space:nowrap;opacity:${i>step?.4:1};cursor:${i<=step?"pointer":"default"}"><span style="width:18px;height:18px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:9px;background:${i<step?"rgba(16,185,129,.2)":i===step?"rgba(59,130,246,.2)":"var(--border)"};color:${i<step?"var(--green)":i===step?"var(--blue)":"var(--dim)"}">${i<step?"✓":s.i}</span>${s.l}</button>`).join("");
+  document.getElementById("stepinfo").textContent=`Step ${step+1}/${STEPS.length} — ${STEPS[step].l}`;
+  const nb=document.getElementById("btnNext"),bb=document.getElementById("btnBack");
+  bb.style.display=step>0?"inline-flex":"none";
+  nb.textContent=step<STEPS.length-1?`Next: ${STEPS[step+1]?.l} →`:"Finish";
+  const ok=step===0?!!(D.company&&D.objective):step===1?!!brief:true;
+  nb.disabled=!ok;nb.style.opacity=ok?1:.45;nb.style.cursor=ok?"pointer":"not-allowed";
+}
+function goS(n){step=n;render();}
+function nav(d){
+  if(d===1){const ok=step===0?!!(D.company&&D.objective):step===1?!!brief:true;if(!ok)return;}
+  step=Math.max(0,Math.min(STEPS.length-1,step+d));render();
+}
+
+// ── STEP 1: BRIEFING ──────────────────────────────────────────────────────────
+function rBriefing(){
+  return`<div class="fade">
+    <h2 style="font-size:18px;font-weight:700;margin-bottom:4px">💬 Campaign Briefing</h2>
+    <p style="font-size:13px;color:var(--muted);margin-bottom:20px">Fill in your campaign details. The system builds everything from these inputs.</p>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:18px">
+      ${card(`<div style="font-size:12px;font-weight:600;color:var(--blue);margin-bottom:14px">Business Objectives</div>
+        ${fld("company","Company / Brand","text","e.g. WWOF.com")}
+        ${fld("desc","What the company does","ta","B2B wholesale marketplace connecting CPG brands to retailers…")}
+        ${fld("objective","Campaign Objective","sel",["Lead Generation","Brand Awareness","Customer Acquisition","Retention / Loyalty","Product Launch","Seasonal Promotion"])}
+        ${fld("kpi","Primary KPI","sel",["ROAS","CAC","Conversion Rate","CPL","Brand Lift","Revenue"])}
+        ${fld("kpiTarget","KPI Target","text","e.g. <$150 CPL")}
+        ${fld("budget","Total Media Budget","text","$150,000")}`)}
+      ${card(`<div style="font-size:12px;font-weight:600;color:var(--blue);margin-bottom:14px">Campaign Context</div>
+        ${fld("audience","Target Audience","ta","CMOs at mid-market CPG brands, $100M–$500M revenue…")}
+        ${fld("duration","Campaign Duration","sel",["4 Weeks","6 Weeks","8 Weeks","12 Weeks","Ongoing"])}
+        ${fld("industry","Industry / Vertical","sel",["B2B / SaaS","Retail","CPG","Financial Services","Technology","Healthcare","Automotive","Other"])}
+        ${fld("competitors","Key Competitors","text","e.g. RangeMe, Faire")}
+        ${fld("context","Additional Context","ta","~1M contacts in Salesforce Marketing Cloud…")}`)}
+    </div>
+  </div>`;
+}
+
+// ── STEP 2: BRIEF ─────────────────────────────────────────────────────────────
+function genBrief(){
+  briefLoading=true;render();
+  setTimeout(()=>{brief=buildBrief();briefLoading=false;render();},1600);
+}
+function rBrief(){
+  if(briefLoading)return loadingEl("🧠 Building your strategic brief…");
+  if(!brief)return`<div style="text-align:center;padding:60px 0">${card(`<div style="font-size:38px;margin-bottom:14px">⚡</div><h2 style="font-size:17px;font-weight:700;margin-bottom:10px">AI Strategic Brief</h2><p style="color:var(--muted);font-size:13px;margin-bottom:22px;line-height:1.6">Channel strategy, audience segmentation, testing framework, and phased timeline — tailored to your inputs.</p><button onclick="genBrief()" style="padding:10px 24px;border-radius:7px;border:none;background:var(--blue);color:#fff;font-size:13px;font-weight:600;cursor:pointer">Generate Strategic Brief</button>`,"max-width:460px;margin:0 auto;text-align:center")}</div>`;
+  const secs=[["summary","📋 Executive Summary"],["strategy","📊 Channel Strategy"],["narrative","📖 Campaign Narrative"],["audiences","👥 Audience Segmentation"],["testing","🧪 Testing Framework"],["risk","⚠️ Risk Mitigation"],["timeline","📅 Phased Timeline"]];
+  return`<div class="fade">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
+      <div><h2 style="font-size:18px;font-weight:700;margin-bottom:3px">🧠 Strategic Brief</h2><p style="font-size:13px;color:var(--muted)">${D.company} — ${D.objective}</p></div>
+      <button onclick="brief=null;render()" style="padding:6px 12px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--muted);font-size:11px;cursor:pointer">↻ Regenerate</button>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+      ${secs.map(([k,l])=>brief[k]?card(`${lbl(l)}<div style="font-size:13px;line-height:1.75;color:var(--text)">${brief[k]}</div>`,k==="summary"?"grid-column:1/-1":""):"").join("")}
+    </div>
+  </div>`;
+}
+
+// ── STEP 3: MEDIA ─────────────────────────────────────────────────────────────
+function genMedia(){
+  mediaLoading=true;render();
+  setTimeout(()=>{media=buildMedia();mediaLoading=false;render();},1800);
+}
+function rMedia(){
+  if(mediaLoading)return loadingEl("📊 Building your media plan…");
+  if(!media)return`<div style="text-align:center;padding:60px 0">${card(`<div style="font-size:38px;margin-bottom:14px">📊</div><p style="color:var(--muted);font-size:13px;margin-bottom:22px;line-height:1.6">Channel allocation, KPI projections, and phased pacing — built from your objective and budget.</p><button onclick="genMedia()" style="padding:10px 24px;border-radius:7px;border:none;background:var(--blue);color:#fff;font-size:13px;font-weight:600;cursor:pointer">Generate Media Plan</button>`,"max-width:460px;margin:0 auto;text-align:center")}</div>`;
+  const budget=parseBudget(D.budget);
+  const chs=CH.map(c=>({...c,pct:media.splits[c.id]||0}));
+  const total=chs.reduce((s,c)=>s+c.pct,0);
+  return`<div class="fade">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
+      <h2 style="font-size:18px;font-weight:700">📊 Media Plan</h2>
+      <button onclick="media=null;render()" style="padding:6px 12px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--muted);font-size:11px;cursor:pointer">↻ Regenerate</button>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:20px">
+      ${[["Total Budget","$"+Math.round(budget/1000)+"K","var(--text)"],["Predicted KPI",media.kpi,"var(--green)"],["Est. Reach",media.reach,"var(--purple)"],["Est. CPA",media.cpa,"var(--amber)"]].map(([l,v,c])=>`<div style="background:var(--surf);border:1px solid var(--border);border-radius:9px;padding:14px;text-align:center"><div style="font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px">${l}</div><div style="font-size:20px;font-weight:700;color:${c};font-family:var(--mono)">${v}</div></div>`).join("")}
+    </div>
+    <div style="display:grid;grid-template-columns:2fr 1fr;gap:18px">
+      ${card(`<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px"><span style="font-size:12px;font-weight:600">Channel Allocation</span><span style="font-size:11px;font-family:var(--mono);color:${total===100?"var(--green)":"var(--amber)"};font-weight:600">${total}% allocated</span></div>
+        ${chs.map(ch=>{const b=budget*ch.pct/100;return`<div style="margin-bottom:18px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px"><div style="display:flex;align-items:center;gap:8px"><span style="width:24px;height:24px;border-radius:5px;display:flex;align-items:center;justify-content:center;background:${ch.c}20;color:${ch.c};font-size:10px;font-weight:700">${ch.ic}</span><span style="font-size:12px;font-weight:600">${ch.n}</span></div><div style="display:flex;gap:10px"><span style="font-size:11px;color:var(--muted);font-family:var(--mono)">$${b>=1000?Math.round(b/1000)+"K":Math.round(b)}</span><span style="font-size:12px;font-weight:700;font-family:var(--mono);width:32px;text-align:right">${ch.pct}%</span></div></div><div style="background:var(--border);border-radius:3px;height:4px"><div style="width:${Math.min(ch.pct*1.25,100)}%;height:100%;background:${ch.c};border-radius:3px;transition:width .5s ease"></div></div></div>`;}).join("")}`)}
+      <div style="display:flex;flex-direction:column;gap:11px">
+        ${media.phases.map((p,i)=>card(`<div style="font-size:11px;font-weight:700;color:var(--blue);margin-bottom:3px">Phase ${i+1}: ${p.phase}</div><div style="font-size:10px;color:var(--muted);margin-bottom:5px">${p.weeks} · ${p.pct}%</div><div style="font-size:11px;color:var(--muted);line-height:1.5">${p.focus}</div>`,"padding:13px")).join("")}
+      </div>
+    </div>
+  </div>`;
+}
+
+// ── STEP 4: CREATIVE ──────────────────────────────────────────────────────────
+function genCreative(){
+  creativeLoading=true;render();
+  setTimeout(()=>{concepts=buildCreative();activeC=0;creativeLoading=false;render();},1600);
+}
+function setActive(i){activeC=i;render();}
+function rCreative(){
+  if(creativeLoading)return loadingEl("🎨 Building 3 creative concepts…");
+  if(!concepts.length)return`<div style="text-align:center;padding:60px 0">${card(`<div style="font-size:38px;margin-bottom:14px">🎨</div><p style="color:var(--muted);font-size:13px;margin-bottom:22px;line-height:1.6">3 creative concepts with A/B copy variations — built from your brief and audience.</p><button onclick="genCreative()" style="padding:10px 24px;border-radius:7px;border:none;background:var(--blue);color:#fff;font-size:13px;font-weight:600;cursor:pointer">Generate Creative Concepts</button>`,"max-width:460px;margin:0 auto;text-align:center")}</div>`;
+  const ac=concepts[activeC]||{};
+  return`<div class="fade">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+      <h2 style="font-size:18px;font-weight:700">🎨 Creative Development</h2>
+      <button onclick="concepts=[];render()" style="padding:6px 12px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--muted);font-size:11px;cursor:pointer">↻ Regenerate</button>
+    </div>
+    <div style="display:flex;gap:8px;margin-bottom:18px;flex-wrap:wrap">
+      ${concepts.map((c,i)=>`<button onclick="setActive(${i})" style="padding:6px 14px;border-radius:7px;border:1px solid ${activeC===i?"var(--blue)":"var(--border)"};background:${activeC===i?"var(--blue)":"transparent"};color:${activeC===i?"#fff":"var(--text)"};font-size:11px;font-weight:600;cursor:pointer">Concept ${i+1}: ${c.name}</button>`).join("")}
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:18px">
+      ${card(`<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px"><h3 style="font-size:14px;font-weight:700">${ac.name}</h3>${chip(ac.angle)}</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px">
+          <div style="padding:12px;background:var(--bg);border-radius:7px"><div style="font-size:9px;color:var(--dim);margin-bottom:4px;text-transform:uppercase;letter-spacing:.06em">Tagline</div><div style="font-size:14px;font-weight:700;line-height:1.3">${ac.tagline}</div></div>
+          <div style="padding:12px;background:var(--bg);border-radius:7px"><div style="font-size:9px;color:var(--dim);margin-bottom:4px;text-transform:uppercase;letter-spacing:.06em">Primary CTA</div><div style="font-size:13px;font-weight:600;color:var(--blue)">${ac.cta}</div></div>
+        </div>
+        ${lbl("Copy Variations")}
+        ${(ac.vars||[]).map((v,j)=>`<div style="padding:12px;background:var(--bg);border-radius:7px;margin-bottom:8px;border:1px solid var(--border)"><div style="font-size:10px;color:var(--blue);font-weight:600;margin-bottom:4px">Variation ${String.fromCharCode(65+j)}</div><div style="font-size:13px;font-weight:700;margin-bottom:4px;line-height:1.3">${v.hl}</div><div style="font-size:11px;color:var(--muted);line-height:1.5;margin-bottom:6px">${v.body}</div>${chip(v.cta,"var(--green)")}</div>`).join("")}`)}
+      ${card(`<div style="font-size:12px;font-weight:600;margin-bottom:14px">All Concepts</div>
+        ${concepts.map((c,i)=>`<div onclick="setActive(${i})" style="padding:13px;background:${activeC===i?"rgba(59,130,246,.08)":"var(--bg)"};border-radius:8px;margin-bottom:8px;border:1px solid ${activeC===i?"rgba(59,130,246,.4)":"var(--border)"};cursor:pointer;transition:all .15s"><div style="font-size:12px;font-weight:700;margin-bottom:4px">Concept ${i+1}: ${c.name}</div><div style="font-size:12px;font-style:italic;color:var(--muted);margin-bottom:4px">"${c.tagline}"</div><div style="font-size:11px;color:var(--blue)">${c.cta}</div></div>`).join("")}`)}
+    </div>
+  </div>`;
+}
+
+// ── STEP 5: REVIEW ────────────────────────────────────────────────────────────
+function rReview(){
+  const budget=parseBudget(D.budget);
+  const chs=media?CH.map(c=>({...c,pct:media.splits[c.id]||0})):[];
+  return`<div class="fade">
+    <h2 style="font-size:18px;font-weight:700;margin-bottom:20px">✅ Campaign Summary</h2>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+      ${card(`${lbl("Campaign Details")}${[["Brand",D.company],["Objective",D.objective],["KPI",`${D.kpi} — ${D.kpiTarget}`],["Budget",D.budget],["Duration",D.duration],["Industry",D.industry]].map(([l,v])=>`<div style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--border)"><span style="font-size:12px;color:var(--muted)">${l}</span><span style="font-size:12px;font-weight:600">${v||"—"}</span></div>`).join("")}`)}
+      ${media?card(`${lbl("Channel Breakdown")}${chs.map(ch=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--border)"><div style="display:flex;align-items:center;gap:8px"><span style="color:${ch.c}">${ch.ic}</span><span style="font-size:12px">${ch.n}</span></div><div style="display:flex;gap:10px"><span style="font-size:11px;color:var(--muted);font-family:var(--mono)">$${Math.round(budget*ch.pct/100/1000)}K</span><span style="font-size:12px;font-weight:700;font-family:var(--mono)">${ch.pct}%</span></div></div>`).join("")}`):""}
+      ${brief?.summary?card(`${lbl("Strategic Summary")}<div style="font-size:13px;line-height:1.75">${brief.summary}</div>`,"grid-column:1/-1"):""}
+      ${concepts.length?card(`${lbl("Creative Concepts")}<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px">${concepts.map((c,i)=>`<div style="padding:13px;background:var(--bg);border-radius:8px;border:1px solid var(--border)"><div style="font-size:12px;font-weight:700;margin-bottom:4px">Concept ${i+1}: ${c.name}</div><div style="font-size:11px;color:var(--muted);margin-bottom:5px">${c.angle}</div><div style="font-size:12px;font-style:italic;line-height:1.4">"${c.tagline}"</div></div>`).join("")}</div>`,"grid-column:1/-1"):""}
+    </div>
+  </div>`;
+}
+
+// ── STEP 6: DASHBOARD ─────────────────────────────────────────────────────────
+function rDash(){
+  const budget=parseBudget(D.budget);
+  const chs=media?CH.map(c=>({...c,pct:media.splits[c.id]||0})):CH;
+  const ms=chs.map(ch=>{const sp=budget*ch.pct/100,roas=(3.2+Math.random()*2.2).toFixed(1),impr=Math.floor(sp*16+Math.random()*4000),clicks=Math.floor(impr*(.025+Math.random()*.015)),convs=Math.floor(clicks*(.04+Math.random()*.03));return{...ch,sp,roas,impr,clicks,convs};});
+  const tc=ms.reduce((s,m)=>s+m.convs,0);
+  return`<div class="fade">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
+      <h2 style="font-size:18px;font-weight:700">📈 Live Performance Dashboard</h2>
+      ${chip("● Simulated Live","var(--green)")}
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:20px">
+      ${[["Total Spend","$"+Math.round(budget/1000)+"K","var(--text)"],["Blended ROAS",media?.kpi||"4.1:1","var(--green)"],["Conversions",tc.toLocaleString(),"var(--blue)"],["Avg CPA",media?.cpa||"$210","var(--amber)"]].map(([l,v,c])=>`<div style="background:var(--surf);border:1px solid var(--border);border-radius:9px;padding:14px;text-align:center"><div style="font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px">${l}</div><div style="font-size:20px;font-weight:700;color:${c};font-family:var(--mono)">${v}</div></div>`).join("")}
+    </div>
+    ${card(`<div style="font-size:12px;font-weight:600;margin-bottom:14px">Channel Performance</div>
+      <table style="width:100%;border-collapse:collapse;font-size:12px">
+        <thead><tr style="border-bottom:1px solid var(--border)">${["Channel","Spend","ROAS","Impressions","Clicks","Conv","Status"].map(h=>`<th style="padding:7px 12px;text-align:left;font-size:9px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.05em">${h}</th>`).join("")}</tr></thead>
+        <tbody>${ms.map((m,i)=>`<tr style="border-bottom:1px solid rgba(34,39,47,.4);background:${i%2?"var(--surf2)":"transparent"}"><td style="padding:10px 12px;font-weight:600;color:${m.c}">${m.n}</td><td style="padding:10px 12px;font-family:var(--mono)">$${Math.round(m.sp/1000)}K</td><td style="padding:10px 12px;font-family:var(--mono);font-weight:700;color:${parseFloat(m.roas)>=4?"var(--green)":"var(--amber)"}">${m.roas}:1</td><td style="padding:10px 12px;font-family:var(--mono);color:var(--muted)">${Math.round(m.impr/1000)}K</td><td style="padding:10px 12px;font-family:var(--mono);color:var(--muted)">${m.clicks.toLocaleString()}</td><td style="padding:10px 12px;font-family:var(--mono);font-weight:600">${m.convs}</td><td style="padding:10px 12px">${chip("● Live","var(--green)")}</td></tr>`).join("")}</tbody>
+      </table>`,"overflow-x:auto;margin-bottom:18px")}
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:18px">
+      ${card(`<div style="font-size:12px;font-weight:600;margin-bottom:12px">⚡ AI Optimization Log</div>${[{t:"2m ago",a:"Increased LinkedIn bid +14%",r:"CPL 18% below target",c:"var(--green)"},{t:"22m ago",a:"Paused display ad set #2",r:"CTR below 0.3% threshold",c:"var(--amber)"},{t:"1h ago",a:"Shifted 10% budget → Search",r:"Search CPA 28% below target",c:"var(--blue)"},{t:"3h ago",a:"Rotated Concept 2 creative",r:"Frequency >3.5 in 5 days",c:"var(--purple)"},{t:"6h ago",a:"Expanded lookalike 2% → 4%",r:"2% LAL exhausted, ROAS solid",c:"var(--green)"}].map((l,i)=>`<div style="display:flex;gap:10px;padding:8px 0;border-bottom:${i<4?"1px solid rgba(34,39,47,.4)":"none"}"><span style="font-size:9px;color:var(--dim);min-width:46px;padding-top:2px;font-family:var(--mono)">${l.t}</span><div><div style="font-size:12px;font-weight:600;color:${l.c}">${l.a}</div><div style="font-size:11px;color:var(--muted)">${l.r}</div></div></div>`).join("")}`)}
+      ${card(`<div style="font-size:12px;font-weight:600;margin-bottom:12px">🧪 Creative A/B Results</div>${[{n:"Concept 1 — The Leak",ctr:"2.9%",cv:"4.3%",roas:media?.kpi||"4.2:1",win:true},{n:"Concept 2 — The Proof",ctr:"2.2%",cv:"3.4%",roas:"3.8:1"},{n:"Concept 3 — The Question",ctr:"1.8%",cv:"2.9%",roas:"3.3:1"}].map(c=>`<div style="padding:12px;background:var(--bg);border-radius:7px;margin-bottom:8px;border:1px solid ${c.win?"rgba(16,185,129,.4)":"var(--border)"}"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><span style="font-size:12px;font-weight:600">${c.n}</span>${c.win?chip("🏆 Winner","var(--green)"):""}</div><div style="display:flex;gap:16px;font-size:11px"><span style="color:var(--muted)">CTR: <strong style="color:var(--text);font-family:var(--mono)">${c.ctr}</strong></span><span style="color:var(--muted)">Conv: <strong style="color:var(--text);font-family:var(--mono)">${c.cv}</strong></span><span style="color:var(--muted)">ROAS: <strong style="color:var(--green);font-family:var(--mono)">${c.roas}</strong></span></div></div>`).join("")}`)}
+    </div>
+  </div>`;
+}
+
+// ── RENDER ────────────────────────────────────────────────────────────────────
+function render(){
+  const c=document.getElementById("content");
+  if(step===0)c.innerHTML=rBriefing();
+  else if(step===1)c.innerHTML=rBrief();
+  else if(step===2)c.innerHTML=rMedia();
+  else if(step===3)c.innerHTML=rCreative();
+  else if(step===4)c.innerHTML=rReview();
+  else c.innerHTML=rDash();
+  rNav();
+}
+render();
+</script>
+</body>
+</html>
